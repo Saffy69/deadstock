@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Deadstock preview</title>
+    <link rel="stylesheet" href="/preview.css" />
+    <style>
+      html,
+      body,
+      #root {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        background: #10261e;
+      }
+    </style>
+    <script type="module">
+      const params = new URLSearchParams(location.search);
+      const mode = params.get('screen') ?? 'bid';
+      const winAll = params.get('win') === 'all';
+      const mock = await (await fetch('/mock.json')).json();
+
+      // Visual QA for the reveal: pretend every lot was won, so the full
+      // boom/card sequence can be inspected without waiting for a lucky draw.
+      if (winAll) {
+        const sheet = structuredClone(mock.sheet);
+        sheet.results = sheet.results.map((row) => ({
+          ...row,
+          won: true,
+          paid: 14,
+          cutoff: 14,
+          profit: row.revealed.value - 14,
+        }));
+        sheet.profit = sheet.results.reduce((sum, row) => sum + row.revealed.value - 14, 0);
+        sheet.totalPaid = sheet.results.length * 14;
+        sheet.totalValue = sheet.results.reduce((sum, row) => sum + row.revealed.value, 0);
+        mock.sheet = sheet;
+        mock.initWithResult.result = sheet;
+      }
+
+      const realFetch = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const url = String(input);
+
+        if (url.includes('/api/init')) {
+          // bid      — today's hall, nothing waiting
+          // result   — yesterday settled: the banner is in the hall
+          // placed   — today's sheet is already in
+          const payload =
+            mode === 'placed'
+              ? structuredClone(mock.initPlaced)
+              : mode === 'result'
+                ? structuredClone(mock.initWithResult)
+                : structuredClone(mock.init);
+          return Promise.resolve(
+            new Response(JSON.stringify(payload), {
+              headers: { 'Content-Type': 'application/json' },
+            })
+          );
+        }
+
+        if (url.includes('/api/lock')) {
+          return Promise.resolve(
+            new Response(JSON.stringify(mock.placed), {
+              headers: { 'Content-Type': 'application/json' },
+            })
+          );
+        }
+
+        if (url.includes('/api/')) {
+          return Promise.resolve(new Response('{}'));
+        }
+        return realFetch(input, init);
+      };
+
+      const s = document.createElement('script');
+      s.type = 'module';
+      s.src = '/game.js';
+      document.body.appendChild(s);
+    </script>
+  </head>
+  <body class="h-full">
+    <div id="root" class="h-full"></div>
+  </body>
+</html>

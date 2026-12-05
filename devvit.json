@@ -1,0 +1,79 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "deadstock-game",
+  "post": {
+    "dir": "dist/client",
+    "entrypoints": {
+      "default": {
+        "inline": true,
+        "entry": "splash.html"
+      },
+      "game": {
+        "entry": "game.html"
+      }
+    }
+  },
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.cjs"
+  },
+  "permissions": {
+    "http": {
+      "enable": false
+    }
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Create today's hall post",
+        "description": "Posts a fresh Deadstock hall in this subreddit",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-create"
+      },
+      {
+        "label": "Settle yesterday now",
+        "description": "Runs the midnight settlement by hand: books the day, grants lots, posts the scoreboard comment and sets flairs",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/settle-day"
+      },
+      {
+        "label": "Close finished auctions",
+        "description": "Settles every rostrum lot whose clock has run out",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/market-tick"
+      },
+      {
+        "label": "Rebuild today's hall",
+        "description": "Testing only: clears today's crates and bids while you are the only player",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/reset-day"
+      }
+    ]
+  },
+  "triggers": {
+    "onAppInstall": "/internal/triggers/on-app-install"
+  },
+  "scheduler": {
+    "tasks": {
+      "marketTick": {
+        "endpoint": "/internal/scheduler/market-tick",
+        "cron": "*/15 * * * *"
+      },
+      "dailyRollover": {
+        "endpoint": "/internal/scheduler/daily-rollover",
+        "cron": "5 0 * * *"
+      }
+    }
+  },
+  "scripts": {
+    "dev": "vite build --watch",
+    "build": "vite build"
+  },
+  "dev": {
+    "subreddit": "deadstock_game_dev"
+  }
+}
