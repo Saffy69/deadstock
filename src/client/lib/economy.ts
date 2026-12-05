@@ -130,7 +130,7 @@ export type Economy = {
   fulfil: (id: string, uid: string) => Promise<string | null>;
   auction: (uid: string, start: number, reserve: number) => void;
   bid: (auctionId: string, amount: number) => void;
-  settle: (auctionId: string) => void;
+  settle: (auctionId: string) => Promise<string | null>;
   accept: (offerId: string) => void;
   decline: (offerId: string) => void;
   wear: (uid: string) => void;
@@ -477,9 +477,7 @@ export function EconomyProvider({
       bid: (auctionId, amount) => {
         void send('bid', { id: auctionId, amount });
       },
-      settle: (auctionId) => {
-        void send('tick', { id: auctionId });
-      },
+      settle: (auctionId) => send('settle', { id: auctionId }),
       accept: (offerId) => {
         void send('accept', { id: offerId });
       },

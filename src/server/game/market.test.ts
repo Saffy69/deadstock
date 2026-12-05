@@ -958,3 +958,53 @@ await test('settle-outstanding says so when nobody has bid at all', async () => 
   assert.equal(outcome.result, null);
   assert.equal(outcome.reason, 'empty');
 });
+
+/* ------------------------------------------------- closing a lot before time */
+
+await test('a seller can close a lot early once a bid meets the reserve', async () => {
+  await fresh();
+  const uid = firstItemUid(A);
+  await market.consign(A, 'alpha', uid, 100, 150);
+  const auctionId = `a-${uid}`;
+
+  // The clock has not run out, so the cron would leave it alone.
+  const early = await market.settleAuction(auctionId);
+  assert.equal(early, null, 'unforced settlement must still respect closesAt');
+
+  // No bids yet: nothing to close.
+  assert.equal((await market.closeAuctionEarly(A, auctionId)).ok, false);
+
+  assert.ok((await market.placeBid(B, 'beta', auctionId, 160)).ok);
+
+  const before = await ledger.crownsOf(B);
+  const closed = await market.closeAuctionEarly(A, auctionId);
+  assert.ok(closed.ok);
+
+  // The same settlement ran: lot to the bidder, crowns to the seller.
+  assert.ok(await ledger.cabinetItem(B, uid));
+  assert.equal(await ledger.crownsOf(B), before - 160);
+  assert.equal((await ledger.readRostrum(A)).length, 0);
+
+  // Closing it again is refused, not a second charge.
+  const twice = await market.closeAuctionEarly(A, auctionId);
+  assert.equal(twice.ok, false);
+});
+
+await test('a lot under reserve cannot be closed early, and only the seller may try', async () => {
+  await fresh();
+  const uid = firstItemUid(A);
+  await market.consign(A, 'alpha', uid, 100, 400);
+  const auctionId = `a-${uid}`;
+
+  assert.ok((await market.placeBid(B, 'beta', auctionId, 120)).ok);
+
+  // Under reserve: refused, and the lot stays on the rostrum.
+  const tooLow = await market.closeAuctionEarly(A, auctionId);
+  assert.equal(tooLow.ok, false);
+  assert.equal((await ledger.readRostrum(A)).length, 1);
+
+  // Someone who is not the seller cannot close it, even at a good price.
+  const notMine = await market.closeAuctionEarly(B, auctionId);
+  assert.equal(notMine.ok, false);
+  assert.equal((await ledger.readRostrum(A)).length, 1);
+});

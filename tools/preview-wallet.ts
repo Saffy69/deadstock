@@ -129,6 +129,30 @@ export function previewWallet(day: string): WalletView {
     }
   );
 
+  // One lot of the player's own, so the "Mine" tab can be looked at without
+  // consigning for real (the preview stubs every POST).
+  const mineLot = lotById('meme-notes-apology') ?? pool[1] ?? pool[0]!;
+  const mineItem = makeItem(mineLot, { salt: 777 });
+  const mineAuction: AuctionView = {
+    id: 'preview-auction-mine',
+    item: mineItem,
+    start: 10,
+    reserve: 13,
+    bids: [
+      {
+        bidderId: 'mildred',
+        name: 'mildred_b',
+        amount: 18,
+        at: Date.now() - 900_000,
+      },
+    ],
+    sellerId: 'you',
+    sellerName: 'You',
+    mine: true,
+    closesAt: Date.now() + 5 * 3600_000,
+  };
+  auctions.push(mineAuction);
+
   const offers: TradeOfferView[] = [
     {
       id: 'preview-offer-1',

@@ -15,7 +15,7 @@ type Props = {
   items: Item[];
   onBack: () => void;
   onBid: (auctionId: string, amount: number) => void;
-  onSettle: (auctionId: string) => void;
+  onSettle: (auctionId: string) => Promise<string | null>;
   onAuction: (uid: string, start: number, reserve: number) => void;
   onToast: (message: string) => void;
 };
@@ -47,6 +47,7 @@ export function Rostrum({
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, number>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [chosen, setChosen] = useState<Item | null>(null);
 
@@ -245,16 +246,27 @@ export function Rostrum({
                           type="button"
                           className={`btn ${confirming === auction.id ? 'btn--primary' : 'btn--secondary'} auc__bidbtn`}
                           onClick={() => {
-                            if (confirming === auction.id) {
-                              onSettle(auction.id);
-                              setConfirming(null);
-                              onToast('The lot closed.');
+                            if (confirming !== auction.id) {
+                              setConfirming(auction.id);
                               return;
                             }
-                            setConfirming(auction.id);
+                            // Report what the server actually did. The old code
+                            // toasted success before the round-trip, so a refusal
+                            // still read as "closed".
+                            setConfirming(null);
+                            setBusy(auction.id);
+                            void onSettle(auction.id).then((refusal) => {
+                              setBusy(null);
+                              onToast(refusal ?? `Closed at ${crowns(top)}.`);
+                            });
                           }}
+                          disabled={busy === auction.id}
                         >
-                          {confirming === auction.id ? 'Tap again to close it' : 'Close the lot early'}
+                          {busy === auction.id
+                            ? 'Closing…'
+                            : confirming === auction.id
+                              ? 'Tap again to close it'
+                              : 'Close the lot early'}
                         </button>
                       </div>
                     </li>

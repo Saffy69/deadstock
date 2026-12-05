@@ -500,12 +500,21 @@ export type AuctionOutcome = {
  * Close one auction. The highest bid at or above the reserve takes the lot and
  * pays for it; anything else returns the lot to the seller. Every move is one
  * transaction, so a crash can never lose the item or double-charge the buyer.
+ *
+ * `force` lets a seller bring the hammer down before the clock runs out — the
+ * same settlement, just without waiting for `closesAt`. The caller is responsible
+ * for checking that the requester is the seller.
  */
-export async function settleAuction(auctionId: string): Promise<AuctionOutcome | null> {
+export async function settleAuction(
+  auctionId: string,
+  options: { force?: boolean } = {}
+): Promise<AuctionOutcome | null> {
+  const force = options.force === true;
+
   // First read, untracked, only to learn which cabinet keys to watch.
   const preview = parseAuction(auctionId, await redis.hGet(KEYS.rostrum, auctionId));
   if (!preview) return null;
-  if (preview.closesAt > Date.now()) return null;
+  if (!force && preview.closesAt > Date.now()) return null;
 
   const topPreview = topBid(preview);
   const keys = [KEYS.rostrum, KEYS.crowns, KEYS.cabinet(preview.sellerId)];
@@ -514,7 +523,7 @@ export async function settleAuction(auctionId: string): Promise<AuctionOutcome |
   const result = await transactValue<AuctionOutcome>(keys, async (tx) => {
     const auction = parseAuction(auctionId, await redis.hGet(KEYS.rostrum, auctionId));
     if (!auction) return { ok: false, message: 'gone', status: 404 };
-    if (auction.closesAt > Date.now()) return { ok: false, message: 'open', status: 409 };
+    if (!force && auction.closesAt > Date.now()) return { ok: false, message: 'open', status: 409 };
 
     const top = topBid(auction);
     const winningBid = top && top.amount >= auction.reserve ? top : undefined;
@@ -572,4 +581,29 @@ export async function settleAuction(auctionId: string): Promise<AuctionOutcome |
   }
   await refreshBoards(outcome.sellerId);
   return outcome;
+}
+
+/**
+ * Bring the hammer down early, on the seller's word.
+ *
+ * Without this the "close the lot early" button had nothing behind it: an
+ * auction could only end when its 12-hour clock ran out, and a seller who had a
+ * bid they liked had no way to take it. Settlement is identical — top bid at or
+ * above reserve wins, anything else comes back — it just skips the wait.
+ */
+export async function closeAuctionEarly(userId: string, auctionId: string): Promise<OpResult> {
+  const auction = parseAuction(auctionId, await redis.hGet(KEYS.rostrum, auctionId));
+  if (!auction) return fail('That lot has already closed.', 404);
+  if (auction.sellerId !== userId) return fail('That is not your lot.', 403);
+
+  const top = topBid(auction);
+  if (!top) return fail('No bids yet. Let it run a while longer.');
+  if (top.amount < auction.reserve) {
+    return fail(`The top bid of ${top.amount} is under your ${auction.reserve} reserve.`);
+  }
+
+  const outcome = await settleAuction(auctionId, { force: true });
+  if (!outcome) return fail('That lot has already closed.', 404);
+  if (!outcome.winnerId) return fail('The lot came back to you — the winning bid could not pay.');
+  return { ok: true };
 }

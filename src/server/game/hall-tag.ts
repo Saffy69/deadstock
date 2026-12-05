@@ -10,7 +10,7 @@
  * and rebuilds today's hall when they differ. `npm run reset:hall` bumps it for
  * you — save, and the running playtest session picks the change up on reload.
  */
-export const HALL_TAG = '20261204.154239';
+export const HALL_TAG = '20261205.103412';
 
 /** Where the tag of the hall currently in Redis is kept. */
 export const HALL_TAG_KEY = 'deadstock:hall:tag';

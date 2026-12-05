@@ -31,6 +31,7 @@ import {
   acceptOffer,
   buyListing,
   cancelListing,
+  closeAuctionEarly,
   consign,
   cancelWant,
   createOffer,
@@ -162,6 +163,13 @@ economy.post('/fulfil', async (c) => {
   return settleOp(userId, () =>
     fulfilWant(userId, name, bodyString(body.id), bodyString(body.uid))
   );
+});
+
+economy.post('/settle', async (c) => {
+  const userId = await currentUserId();
+  if (!userId) return c.json<EconomyResponse>({ type: 'error', message: 'Sign in to sell.' }, 401);
+  const body = await readBody(c);
+  return settleOp(userId, () => closeAuctionEarly(userId, bodyString(body.id)));
 });
 
 economy.post('/consign', async (c) => {

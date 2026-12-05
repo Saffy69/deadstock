@@ -136,6 +136,7 @@ shape and never reconciles a partial update.
 | POST | `/api/economy/fulfil` | sell a lot into somebody's demand |
 | POST | `/api/economy/sell` | sell to the house at 86% of estimate |
 | POST | `/api/economy/consign` | send a lot to the rostrum |
+| POST | `/api/economy/settle` | seller closes their own lot early |
 | POST | `/api/economy/bid` | bid on a rostrum lot |
 | POST | `/api/economy/offer` | offer a trade |
 | POST | `/api/economy/accept` | take a trade (swaps both lots + crowns) |
